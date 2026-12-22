@@ -1,0 +1,207 @@
+use rattle_verified_agent_budget_guard::{
+    BudgetGuard, GuardError, RingBuffer, SortedList,
+};
+
+// ---- BudgetGuard -------------------------------------------------
+
+#[test]
+fn reserve_commit_returns_unused_budget() {
+    let mut g = BudgetGuard::new(1_000);
+    let id = g.reserve(400).unwrap();
+    assert_eq!(g.remaining(), 600);
+    g.commit(id, 350).unwrap();
+    assert_eq!(g.spent(), 350);
+    assert_eq!(g.remaining(), 650);
+    assert!(g.check_invariants());
+}
+
+#[test]
+fn over_budget_reservation_refused_and_state_unchanged() {
+    let mut g = BudgetGuard::new(100);
+    g.spend(60).unwrap();
+    let err = g.reserve(41).unwrap_err();
+    assert_eq!(
+        err,
+        GuardError::BudgetExceeded { requested: 41, remaining: 40, cap: 100 }
+    );
+    assert_eq!(g.spent(), 60);
+    assert_eq!(g.remaining(), 40);
+    assert_eq!(g.open_reservations(), 0);
+}
+
+#[test]
+fn concurrent_reservations_cannot_over_commit() {
+    let mut g = BudgetGuard::new(100);
+    let a = g.reserve(70).unwrap();
+    assert!(g.reserve(31).is_err());
+    let b = g.reserve(30).unwrap();
+    assert_eq!(g.remaining(), 0);
+    assert!(g.is_exhausted());
+    g.release(a).unwrap();
+    assert_eq!(g.remaining(), 70);
+    g.commit(b, 30).unwrap();
+    assert_eq!(g.spent(), 30);
+    assert!(g.check_invariants());
+}
+
+#[test]
+fn commit_above_reservation_refused() {
+    let mut g = BudgetGuard::new(500);
+    let id = g.reserve(100).unwrap();
+    assert!(matches!(
+        g.commit(id, 101),
+        Err(GuardError::CommitExceedsReservation { .. })
+    ));
+    // Reservation is still open and settleable after the refusal.
+    g.commit(id, 100).unwrap();
+    assert_eq!(g.spent(), 100);
+}
+
+#[test]
+fn double_settle_and_unknown_ids_refused() {
+    let mut g = BudgetGuard::new(500);
+    let id = g.reserve(10).unwrap();
+    g.commit(id, 10).unwrap();
+    assert!(matches!(g.commit(id, 0), Err(GuardError::UnknownReservation { .. })));
+    assert!(matches!(g.release(id), Err(GuardError::UnknownReservation { .. })));
+}
+
+#[test]
+fn exact_cap_spend_then_exhausted() {
+    let mut g = BudgetGuard::new(42);
+    g.spend(42).unwrap();
+    assert!(g.is_exhausted());
+    assert!(g.spend(1).is_err());
+    assert_eq!(g.spent(), 42);
+}
+
+#[test]
+fn zero_cap_admits_only_zero_spend() {
+    let mut g = BudgetGuard::new(0);
+    assert!(g.spend(0).is_ok());
+    assert!(g.spend(1).is_err());
+    assert!(g.check_invariants());
+}
+
+#[test]
+fn ids_are_never_reused() {
+    let mut g = BudgetGuard::new(1_000);
+    let a = g.reserve(1).unwrap();
+    g.release(a).unwrap();
+    let b = g.reserve(1).unwrap();
+    assert_ne!(a, b);
+}
+
+/// Deterministic stress: 10k mixed operations, invariants after each.
+#[test]
+fn stress_mixed_operations_keep_invariants() {
+    let mut g = BudgetGuard::new(10_000);
+    let mut state = 0x1234_5678_9ABC_DEF0u64;
+    let mut open = Vec::new();
+    for _ in 0..10_000 {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        match state % 4 {
+            0 => {
+                if let Ok(id) = g.reserve(state % 300) {
+                    open.push(id);
+                }
+            }
+            1 => {
+                if let Some(id) = open.pop() {
+                    let _ = g.commit(id, state % 300);
+                }
+            }
+            2 => {
+                if let Some(id) = open.pop() {
+                    let _ = g.release(id);
+                }
+            }
+            _ => {
+                let _ = g.spend(state % 50);
+            }
+        }
+        assert!(g.check_invariants());
+        assert!(g.spent() <= g.cap());
+    }
+}
+
+// ---- RingBuffer --------------------------------------------------
+
+#[test]
+fn ring_evicts_oldest_and_reports_it() {
+    let mut r: RingBuffer<i32> = RingBuffer::new(3).unwrap();
+    assert_eq!(r.push(1), None);
+    assert_eq!(r.push(2), None);
+    assert_eq!(r.push(3), None);
+    assert!(r.is_full());
+    assert_eq!(r.push(4), Some(1));
+    assert_eq!(r.push(5), Some(2));
+    assert_eq!(r.to_vec(), vec![&3, &4, &5]);
+    assert_eq!(r.oldest(), Some(&3));
+    assert_eq!(r.newest(), Some(&5));
+    assert!(r.check_invariants());
+}
+
+#[test]
+fn ring_bounds_checked_access() {
+    let mut r: RingBuffer<i32> = RingBuffer::new(2).unwrap();
+    assert!(matches!(r.get(0), Err(GuardError::OutOfBounds { .. })));
+    r.push(7);
+    assert_eq!(r.get(0), Ok(&7));
+    assert!(r.get(1).is_err());
+}
+
+#[test]
+fn ring_zero_capacity_rejected() {
+    assert!(matches!(
+        RingBuffer::<i32>::new(0),
+        Err(GuardError::ZeroCapacity)
+    ));
+}
+
+#[test]
+fn ring_wraparound_many_cycles() {
+    let mut r: RingBuffer<u64> = RingBuffer::new(4).unwrap();
+    for i in 0..1_000u64 {
+        r.push(i);
+        assert!(r.check_invariants());
+        assert_eq!(r.newest(), Some(&i));
+    }
+    assert_eq!(r.to_vec(), vec![&996, &997, &998, &999]);
+}
+
+// ---- SortedList --------------------------------------------------
+
+#[test]
+fn sorted_insert_keeps_order_and_reports_index() {
+    let mut s = SortedList::new();
+    assert_eq!(s.insert(5), 0);
+    assert_eq!(s.insert(1), 0);
+    assert_eq!(s.insert(4), 1);
+    assert_eq!(s.insert(1), 1); // after existing equal
+    assert_eq!(s.as_slice(), &[1, 1, 4, 5]);
+    assert!(s.check_invariants());
+}
+
+#[test]
+fn sorted_queries() {
+    let s = SortedList::from_unsorted(vec![9, 3, 7, 3, 1]);
+    assert_eq!(s.as_slice(), &[1, 3, 3, 7, 9]);
+    assert!(s.contains(&7));
+    assert!(!s.contains(&8));
+    assert_eq!(s.rank(&7), 3);
+    assert_eq!(s.rank(&1), 0);
+    assert_eq!(s.median(), Some(&3));
+}
+
+#[test]
+fn sorted_pop_min_drains_in_order() {
+    let mut s = SortedList::from_unsorted(vec![4, 2, 6]);
+    assert_eq!(s.pop_min(), Some(2));
+    assert_eq!(s.pop_min(), Some(4));
+    assert_eq!(s.pop_min(), Some(6));
+    assert_eq!(s.pop_min(), None);
+    assert!(s.is_empty());
+}
