@@ -1,0 +1,101 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+3 0 obj
+<< /Length 2728 >>
+stream
+BT /F2 17 Tf 56 760 Td (rattle-verified-agent-budget-guard) Tj ET
+BT /F1 10.5 Tf 0.35 g 56 736 Td (Contract-specified agent budget guard in Rattle, with a runnable Rust) Tj ET
+BT /F1 10.5 Tf 0.35 g 56 721 Td (reference) Tj ET
+0.75 g 56 698 483 0.7 re f 0 g
+BT /F2 12.5 Tf 56 672 Td (The problem) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 654 Td (Agent loops spend tokens or money on every step, but the exact cost of a step is known only) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 639 Td (after it runs. Without a guard, a loop runs until an external limit kills it. With a naive) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 624 Td (counter checked only before the loop, concurrent or pipelined steps each see the same) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 609 Td (remaining budget and over-commit it. With a guard that panics, the agent dies mid-plan) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 594 Td (instead of stopping cleanly with its state intact.) Tj ET
+BT /F2 12.5 Tf 56 567 Td (The approach: contracts first) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 549 Td (Rattle is Anthropic's Rust-like dependently-typed language in which functions carry) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 534 Td (requires/ensures contracts expressed in AnTT, its proof assistant, aiming to prove programs) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 519 Td (down to the executable. This project states the budget invariant in that form: spent plus) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 504 Td (reserved never exceeds the cap, a refused operation leaves the state unchanged, and sorted) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 489 Td (insertion stays sorted. The same interface is implemented as a dependency-free Rust crate,) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 474 Td (so the behaviour can be run, tested and reused today while the contracts stand as the) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 459 Td (specification to prove.) Tj ET
+BT /F2 12.5 Tf 56 432 Td (What is inside) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 414 Td (BudgetGuard offers reserve, commit, release and spend. Reservations hold budget against an) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 399 Td (estimate before a model or tool call; commit settles with the actual cost and returns the) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 384 Td (difference; release abandons a failed step. Reservation ids are issued monotonically and) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 369 Td (never reused. RingBuffer keeps a fixed-capacity recent-event history with oldest-first) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 354 Td (bounds-checked access and reported eviction. SortedList keeps elements in non-decreasing) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 339 Td (order with rank and median queries. Every refusal is a typed error value, never a panic.) Tj ET
+BT /F1 8.5 Tf 0.5 g 56 42 Td (Muhammad Huraiz Asghar - Founder of Grezorea | AI Engineer) Tj ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 7 /MediaBox [0 0 595 842] /Contents 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+endobj
+5 0 obj
+<< /Length 3262 >>
+stream
+BT /F2 17 Tf 56 760 Td (Results and honest status) Tj ET
+0.75 g 56 736 483 0.7 re f 0 g
+BT /F2 12.5 Tf 56 710 Td (Verified results) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 692 Td (The Rust reference passes 16 integration tests plus 1 doc-test, including a deterministic) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 677 Td (10,000-operation stress test that asserts the invariants after every operation, refusal-) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 662 Td (atomicity tests, concurrent-reservation over-commit tests, and ring-buffer wraparound over) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 647 Td (1,000 pushes. In the deterministic demo \(cap 2000, seed 42\) the simulated agent completes 17) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 632 Td (steps, spends 1962, and is refused cleanly at step 18 with 38 remaining. Micro-benchmarks on) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 617 Td (the development machine: reserve plus commit about 22 nanoseconds per operation, ring push) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 602 Td (about 2 nanoseconds, over one million operations each.) Tj ET
+BT /F2 12.5 Tf 56 575 Td (Status of the Rattle specification) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 557 Td (The Rattle code follows the syntax and examples in anthropics/rattle, including the contract) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 542 Td (style of its README and skill guide, with AnTT specification predicates, a default tactic,) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 527 Td (and a loop invariant for sorted insertion. It has not been compiled or proved with the) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 512 Td (Rattle compiler: building that compiler needs roughly 32 GiB of memory and several hours,) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 497 Td (beyond this project's development environment. Rattle itself is a research preview, not) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 482 Td (maintained, not security-audited, x86-64 Linux only, and not for production use. The) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 467 Td (contracts are therefore presented as a specification to prove, not as a completed proof, and) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 452 Td (weakening a contract to make it provable would defeat the purpose.) Tj ET
+BT /F2 12.5 Tf 56 425 Td (Why it matters) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 407 Td (As models write more code, stating the invariant a component must preserve, in a form a) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 392 Td (prover or a careful reviewer can check clause by clause, becomes the engineering skill that) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 377 Td (matters. A budget guard is small enough to specify completely and important enough that) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 362 Td (getting it wrong is expensive, which makes it a clean first step into contract-based) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 347 Td (development for agent systems.) Tj ET
+BT /F2 12.5 Tf 56 320 Td (License) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 302 Td (PolyForm Noncommercial License 1.0.0. Free for local, personal and non-commercial use;) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 287 Td (commercial use is forbidden without prior written permission. Copyright \(c\) 2026 Muhammad) Tj ET
+BT /F1 10.5 Tf 0.15 g 56 272 Td (Huraiz Asghar. Project: github.com/muhammadhuraizasghar/rattle-verified-agent-budget-guard) Tj ET
+BT /F1 8.5 Tf 0.5 g 56 42 Td (Muhammad Huraiz Asghar - Founder of Grezorea | AI Engineer) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 7 /MediaBox [0 0 595 842] /Contents 5 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+endobj
+7 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+endobj
+8 0 obj
+<< /Type /Catalog /Pages 7 0 R >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000154 00000 n 
+0000002934 00000 n 
+0000003066 00000 n 
+0000006380 00000 n 
+0000006512 00000 n 
+0000006575 00000 n 
+trailer
+<< /Size 9 /Root 8 0 R >>
+startxref
+6624
+%%EOF
