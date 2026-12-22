@@ -1,0 +1,8 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# Building this target requires a Rattle toolchain checkout:
+# see ../README.md, "Status of the Rattle specification".
+rattle_library(
+    name = "budget_guard",
+    deps = ["@rattle//library/std"],
+)

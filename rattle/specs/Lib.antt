@@ -1,0 +1,28 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- Specification predicates named by the contracts in src/lib.rt.
+
+-- The index-th element of a list is exactly the given value.
+abbrev pub IsAt : List ℕ → ℕ → ℕ → Type 0
+IsAt xs i v = get_elem? xs i ≡ Some v
+
+-- Non-decreasing order, stated recursively so tactics can see
+-- inside it (abbrev pub, per the Rattle skill guide).
+abbrev pub sorted : List ℕ → Type 0
+sorted [] = ⊤
+sorted [ _ ] = ⊤
+sorted (x ∷ y ∷ rest) = (x ≤ y) × sorted (y ∷ rest)
+
+-- Budget invariant as a standalone predicate, for reuse by
+-- callers that hold a guard across many agent steps.
+abbrev pub within_cap : ℕ → ℕ → ℕ → Type 0
+within_cap cap spent reserved = spent + reserved ≤ cap

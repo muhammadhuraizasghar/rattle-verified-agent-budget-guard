@@ -1,0 +1,25 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- Loop invariant for insert_sorted's scan: every element before
+-- the cursor is <= value, which is exactly what the insertion
+-- point contract needs. The measure proves termination.
+--
+-- Field names follow the generated `given` record for the
+-- function; if the compiler prints different names, copy them
+-- from its output rather than guessing (Rattle skill guide).
+abbrev pub insert_sorted_scan_invariant :
+    (items : List ℕ) (value i : ℕ) → Type 0
+insert_sorted_scan_invariant items value i =
+    (j : ℕ) → j < i → (v : ℕ) → get_elem? items j ≡ Some v → v ≤ value

@@ -1,0 +1,159 @@
+#![targets("x86_64-linux")]
+
+// Contract specification for the agent budget guard, written in
+// Rattle (Anthropic's Rust-like dependently-typed language).
+//
+// Each function carries the invariant it must preserve as
+// `requires`/`ensures` clauses in AnTT. The Rust crate at the
+// repository root implements exactly this interface and is the
+// executable reference; this file is the specification those
+// invariants are meant to be proved against.
+//
+// Syntax follows anthropics/rattle: skills/rattle/SKILL.md and the
+// `at` accessor example in the repository README.
+
+#[derive(Drop)]
+pub struct BudgetGuard {
+    cap: u64,
+    spent: u64,
+    reserved: u64,
+}
+
+impl BudgetGuard {
+    #[total]
+    pub fn new(cap: u64) -> BudgetGuard
+        ensures { result.spent ≡ 0 }
+        ensures { result.reserved ≡ 0 }
+        ensures { result.cap ≡ cap }
+    {
+        BudgetGuard { cap, spent: 0, reserved: 0 }
+    }
+
+    // remaining == cap - spent - reserved, and never negative:
+    // the subtraction is exact because the invariant
+    // spent + reserved <= cap is part of every contract below.
+    #[total]
+    pub fn remaining(&self) -> u64
+        requires { self.now.spent + self.now.reserved ≤ self.now.cap }
+        ensures { result + self.now.spent + self.now.reserved ≡ self.now.cap }
+        ensures { result ≤ self.now.cap }
+    {
+        self.cap - self.spent - self.reserved
+    }
+
+    // Admit a reservation only when it fits. On refusal the state
+    // is unchanged, so an agent loop can stop cleanly.
+    #[total]
+    pub fn try_reserve(&mut self, amount: u64) -> bool
+        requires { self.old.spent + self.old.reserved ≤ self.old.cap }
+        ensures admitted {
+            result ≡ true →
+            amount + self.old.spent + self.old.reserved ≤ self.old.cap
+        }
+        ensures admitted_state {
+            result ≡ true →
+            self.new.reserved ≡ self.old.reserved + amount
+        }
+        ensures refused {
+            result ≡ false →
+            self.old.cap < amount + self.old.spent + self.old.reserved
+        }
+        ensures refused_state {
+            result ≡ false → self.new.reserved ≡ self.old.reserved
+        }
+        ensures spent_unchanged { self.new.spent ≡ self.old.spent }
+        ensures invariant {
+            self.new.spent + self.new.reserved ≤ self.new.cap
+        }
+    {
+        if amount <= self.cap - self.spent - self.reserved {
+            self.reserved += amount;
+            true
+        } else {
+            false
+        }
+    }
+
+    // Settle a reservation with the actual cost; the unused part
+    // returns to the remaining budget.
+    #[total]
+    pub fn commit(&mut self, reserved_amount: u64, actual: u64) -> bool
+        requires { self.old.spent + self.old.reserved ≤ self.old.cap }
+        requires { reserved_amount ≤ self.old.reserved }
+        ensures settled {
+            result ≡ true → actual ≤ reserved_amount
+        }
+        ensures settled_spent {
+            result ≡ true → self.new.spent ≡ self.old.spent + actual
+        }
+        ensures settled_reserved {
+            result ≡ true →
+            self.new.reserved + reserved_amount ≡ self.old.reserved
+        }
+        ensures refused_state {
+            result ≡ false → self.new.spent ≡ self.old.spent
+        }
+        ensures invariant {
+            self.new.spent + self.new.reserved ≤ self.new.cap
+        }
+    {
+        if actual <= reserved_amount {
+            self.reserved -= reserved_amount;
+            self.spent += actual;
+            true
+        } else {
+            false
+        }
+    }
+
+    // One-shot spend for costs known exactly in advance.
+    #[total]
+    pub fn spend(&mut self, amount: u64) -> bool
+        requires { self.old.spent + self.old.reserved ≤ self.old.cap }
+        ensures admitted {
+            result ≡ true →
+            self.new.spent ≡ self.old.spent + amount
+        }
+        ensures refused_state {
+            result ≡ false → self.new.spent ≡ self.old.spent
+        }
+        ensures invariant {
+            self.new.spent + self.new.reserved ≤ self.new.cap
+        }
+    {
+        if amount <= self.cap - self.spent - self.reserved {
+            self.spent += amount;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+// Sorted insertion: the result is sorted, and the returned index
+// separates elements <= value from elements >= value.
+#[total]
+pub fn insert_sorted(items: &mut Vec<u64>, value: u64) -> usize
+    requires { specs.sorted items.old }
+    ensures { specs.sorted items.new }
+    ensures { length items.new ≡ length items.old + 1 }
+    ensures { specs.IsAt items.new result value }
+{
+    let mut i = 0;
+    while i < items.len() && items[i] <= value {
+        i += 1;
+    }
+    items.insert(i, value);
+    i
+}
+
+// Bounds-proved access, in the style of the Vec::at example in the
+// Rattle README: no runtime bounds check is needed because each
+// caller proves the index is in range.
+#[total]
+pub fn at(items: &[u64], index: usize) -> u64
+    requires { index < length items.now }
+    ensures { specs.IsAt items.now index result }
+{
+    items[index]
+}
