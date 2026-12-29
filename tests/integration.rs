@@ -205,3 +205,26 @@ fn sorted_pop_min_drains_in_order() {
     assert_eq!(s.pop_min(), None);
     assert!(s.is_empty());
 }
+
+#[test]
+fn budget_release_all_returns_held_budget() {
+    let mut g = BudgetGuard::new(1_000);
+    let a = g.reserve(300).unwrap();
+    let _b = g.reserve(200).unwrap();
+    g.spend(100).unwrap();
+    assert_eq!(g.remaining(), 400);
+    // Teardown releases both open reservations; spent is untouched.
+    assert_eq!(g.release_all(), 500);
+    assert_eq!(g.spent(), 100);
+    assert_eq!(g.reserved(), 0);
+    assert_eq!(g.open_reservations(), 0);
+    assert_eq!(g.remaining(), 900);
+    assert!(g.check_invariants());
+    // Released ids stay retired, and a second release_all is a no-op.
+    assert!(matches!(
+        g.commit(a, 300),
+        Err(GuardError::UnknownReservation { .. })
+    ));
+    assert_eq!(g.release_all(), 0);
+    assert_eq!(g.remaining(), 900);
+}

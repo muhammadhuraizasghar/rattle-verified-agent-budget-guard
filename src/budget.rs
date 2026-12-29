@@ -112,6 +112,27 @@ impl BudgetGuard {
         }
     }
 
+    /// Release every open reservation at once, returning the total
+    /// amount returned to the remaining budget. `spent` is unchanged.
+    ///
+    /// Intended for teardown: when an agent run is cancelled or the
+    /// process is shutting down, open reservations would otherwise
+    /// hold budget nobody will settle. Ids of released reservations
+    /// stay retired; committing one afterwards is
+    /// `UnknownReservation`, exactly as after a single `release`.
+    ///
+    /// Rattle contract:
+    ///   ensures { result == old reserved
+    ///             && new reserved == 0 && new spent == old spent
+    ///             && new remaining == cap - spent }
+    pub fn release_all(&mut self) -> u64 {
+        let released = self.reserved_total;
+        self.open.clear();
+        self.reserved_total = 0;
+        debug_assert!(self.check_invariants());
+        released
+    }
+
     /// One-shot spend without a reservation, for costs known exactly
     /// in advance. Equivalent to reserve+commit, atomically.
     pub fn spend(&mut self, amount: u64) -> GuardResult<()> {
