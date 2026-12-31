@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- `RingBuffer::new` now refuses absurd capacities with the new
+  `GuardError::CapacityTooLarge` variant instead of panicking with
+  "capacity overflow" inside `Vec::with_capacity`, keeping the
+  refusals-are-values rule at construction time
+- Added `RingBuffer::iter`, an allocation-free oldest-first
+  iterator; `to_vec` is now built on it. Covered after wraparound,
+  at capacity 1, and after clear-and-reuse
+- CLI demo flags are parsed strictly: unknown flags, missing
+  values and non-numeric values exit with code 2 and usage instead
+  of silently falling back to defaults (`--cap abc` previously ran
+  with cap 2000); `check` rejects extra arguments
+- Added runnable `examples/pipelined_reservations.rs` (concurrent
+  reservations, refused over-commit, release, `release_all`
+  teardown) and README notes for `release_all`, `iter`, strict
+  flags and the troubleshooting/security guides; test count
+  corrected to 19 integration tests + 1 doc-test
+
 - `BudgetGuard::release_all` releases every open reservation at once
   and returns the total amount returned to the remaining budget, for
   run teardown and cancellation paths; spent is unchanged and
