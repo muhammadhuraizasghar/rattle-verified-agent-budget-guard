@@ -96,6 +96,28 @@ impl<T> RingBuffer<T> {
         self.iter().collect()
     }
 
+    /// Remove and return the oldest element, if any. For consumers
+    /// that drain recent events in order (flush traces to disk,
+    /// feed a summarizer) instead of only peeking at them. The
+    /// remaining elements keep oldest-first order; `len` drops by
+    /// one and the freed slot is reused by later pushes.
+    ///
+    /// Rattle contract:
+    ///   ensures { result == old oldest && new len == old len - 1 }
+    pub fn pop_oldest(&mut self) -> Option<T> {
+        if self.is_empty() {
+            return None;
+        }
+        let value = self.slots[self.head].take();
+        self.head = (self.head + 1) % self.capacity();
+        self.len -= 1;
+        if self.len == 0 {
+            self.head = 0;
+        }
+        debug_assert!(self.check_invariants());
+        value
+    }
+
     pub fn clear(&mut self) {
         for slot in self.slots.iter_mut() {
             *slot = None;

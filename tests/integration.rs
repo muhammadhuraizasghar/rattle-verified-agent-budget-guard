@@ -286,3 +286,24 @@ fn reserve_all_is_atomic() {
     assert_eq!(g.reserved_for(ReservationId(999_999)), None);
     assert!(g.check_invariants());
 }
+
+#[test]
+fn ring_pop_oldest_drains_in_order_after_wraparound() {
+    let mut ring: RingBuffer<i32> = RingBuffer::new(3).unwrap();
+    assert_eq!(ring.pop_oldest(), None);
+    for v in [1, 2, 3, 4, 5] {
+        ring.push(v);
+    }
+    assert_eq!(ring.pop_oldest(), Some(3));
+    assert_eq!(ring.to_vec(), vec![&4, &5]);
+    ring.push(6);
+    assert_eq!(ring.pop_oldest(), Some(4));
+    assert_eq!(ring.pop_oldest(), Some(5));
+    assert_eq!(ring.pop_oldest(), Some(6));
+    assert_eq!(ring.pop_oldest(), None);
+    assert!(ring.is_empty());
+    // Reuse after a full drain behaves like a fresh buffer.
+    ring.push(7);
+    assert_eq!(ring.oldest(), Some(&7));
+    assert!(ring.check_invariants());
+}
