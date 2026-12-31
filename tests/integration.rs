@@ -1,5 +1,5 @@
 use rattle_verified_agent_budget_guard::{
-    BudgetGuard, GuardError, RingBuffer, SortedList,
+    BudgetGuard, GuardError, ReservationId, RingBuffer, SortedList,
 };
 
 // ---- BudgetGuard -------------------------------------------------
@@ -266,4 +266,23 @@ fn ring_iter_is_oldest_first_after_wraparound() {
     r.push(9);
     assert_eq!(r.iter().copied().collect::<Vec<_>>(), vec![9]);
     assert!(r.check_invariants());
+}
+
+#[test]
+fn reserve_all_is_atomic() {
+    let mut g = BudgetGuard::new(1_000);
+    let ids = g.reserve_all(&[300, 250, 100]).unwrap();
+    assert_eq!(ids.len(), 3);
+    assert_eq!(g.remaining(), 350);
+    assert_eq!(g.reserved_for(ids[1]), Some(250));
+    // One over-budget batch admits nothing, not even the part that fits.
+    assert!(g.reserve_all(&[200, 200]).is_err());
+    assert_eq!(g.remaining(), 350);
+    assert_eq!(g.open_reservations(), 3);
+    // Overflowing totals are refused as values, state unchanged.
+    assert!(g.reserve_all(&[u64::MAX, 1]).is_err());
+    assert_eq!(g.remaining(), 350);
+    assert!(g.reserve_all(&[]).unwrap().is_empty());
+    assert_eq!(g.reserved_for(ReservationId(999_999)), None);
+    assert!(g.check_invariants());
 }

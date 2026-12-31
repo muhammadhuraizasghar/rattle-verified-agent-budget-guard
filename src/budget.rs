@@ -72,6 +72,53 @@ impl BudgetGuard {
         Ok(ReservationId(id))
     }
 
+    /// Reserve several amounts atomically: either every reservation
+    /// is admitted or none is. Pipelined agent steps that must run
+    /// together (plan + retrieve + generate) should not half-start
+    /// and then discover the last step does not fit, leaving budget
+    /// held by work that will never run. An empty batch succeeds
+    /// with no ids; a batch whose total overflows `u64` or exceeds
+    /// the remaining budget is refused with state unchanged (I4).
+    ///
+    /// Rattle contract:
+    ///   ensures ok  { sum(amounts) <= old remaining
+    ///                 && result.len == amounts.len
+    ///                 && new remaining == old remaining - sum(amounts) }
+    ///   ensures err { state unchanged }
+    pub fn reserve_all(&mut self, amounts: &[u64]) -> GuardResult<Vec<ReservationId>> {
+        let remaining = self.remaining();
+        let mut total: u64 = 0;
+        for &amount in amounts {
+            total = match total.checked_add(amount) {
+                Some(t) => t,
+                None => {
+                    return Err(GuardError::BudgetExceeded {
+                        requested: u64::MAX,
+                        remaining,
+                        cap: self.cap,
+                    })
+                }
+            };
+        }
+        if total > remaining {
+            return Err(GuardError::BudgetExceeded { requested: total, remaining, cap: self.cap });
+        }
+        let mut ids = Vec::with_capacity(amounts.len());
+        for &amount in amounts {
+            // Cannot fail: the batch total was checked against the
+            // remaining budget above.
+            ids.push(self.reserve(amount).expect("batch total checked"));
+        }
+        debug_assert!(self.check_invariants());
+        Ok(ids)
+    }
+
+    /// Amount held by an open reservation, for inspection and
+    /// reporting; `None` when the id is not open.
+    pub fn reserved_for(&self, id: ReservationId) -> Option<u64> {
+        self.open.get(&id.0).copied()
+    }
+
     /// Settle a reservation with the actual cost. The unused part of
     /// the reservation returns to the remaining budget.
     ///
