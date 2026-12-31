@@ -8,8 +8,8 @@ Agent loops fail expensively when cost control is an afterthought: a loop reserv
 
 | Piece | Interface | Guarantees |
 |---|---|---|
-| `BudgetGuard` | `reserve` / `commit` / `release` / `spend` | `spent + reserved <= cap` always; refusals leave state unchanged; reservation ids never reused |
-| `RingBuffer<T>` | `push` / `get` / `oldest` / `newest` | `len <= capacity`; oldest-first access; eviction reported, never silent |
+| `BudgetGuard` | `reserve` / `commit` / `release` / `release_all` / `spend` | `spent + reserved <= cap` always; refusals leave state unchanged; reservation ids never reused |
+| `RingBuffer<T>` | `push` / `get` / `oldest` / `newest` / `iter` | `len <= capacity`; oldest-first access; eviction reported, never silent |
 | `SortedList<T>` | `insert` / `contains` / `rank` / `median` | non-decreasing order at all times; insertion index separates `<= value` from `>= value` |
 
 ## Run it
@@ -35,7 +35,7 @@ done: steps_completed=17 spent=1962 remaining=38 cap=2000 median_step_cost=108
 invariants: OK (spent + reserved <= cap at every step)
 ```
 
-Verified locally (2026-12-22): 16 integration tests + 1 doc-test passing, including the 10,000-operation stress test. Micro-benchmarks on the development machine: reserve+commit ~22 ns/op, ring push ~2 ns/op over 1,000,000 operations each.
+Verified locally: 19 integration tests + 1 doc-test passing, including the 10,000-operation stress test. Micro-benchmarks on the development machine: reserve+commit ~22 ns/op, ring push ~2 ns/op over 1,000,000 operations each.
 
 ## Use it as a library
 
@@ -87,6 +87,24 @@ If you have a Rattle toolchain, `rattle/BUILD.bazel` is the entry point; open go
 - **Reserve/commit, not just spend.** Model and tool costs are estimates before the call and exact only after it; reservations make concurrent or pipelined steps unable to over-commit the same budget.
 - **No dependencies.** The crate builds offline with only `std`, so it can be vendored into an agent runtime without supply-chain weight.
 - **Contracts first, code second.** Each Rust module header restates its Rattle contract, and `check_invariants()` exposes the same predicates at runtime for tests and debug builds.
+
+Pipelined steps sharing one budget (concurrent reservations, a
+refused over-commit, cancellation, and `release_all` teardown) are
+a runnable example:
+
+```bash
+cargo run --release --example pipelined_reservations
+```
+
+Operational notes: demo flags are parsed strictly, so
+`demo --cap abc`, a missing flag value, or an unknown flag exits
+with code 2 and a usage message instead of silently running with
+defaults. `RingBuffer::new` likewise refuses absurd capacities
+with `GuardError::CapacityTooLarge` rather than panicking in the
+allocator, keeping the refusals-are-values rule at construction
+time too. See [docs/troubleshooting.md](docs/troubleshooting.md)
+for each `GuardError` variant and [SECURITY.md](SECURITY.md) for
+what the guard does and does not guarantee.
 
 More detail in [docs/design.md](docs/design.md). A two-page project summary is at [docs/rattle-verified-agent-budget-guard.pdf](docs/rattle-verified-agent-budget-guard.pdf).
 
