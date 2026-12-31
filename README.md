@@ -8,9 +8,9 @@ Agent loops fail expensively when cost control is an afterthought: a loop reserv
 
 | Piece | Interface | Guarantees |
 |---|---|---|
-| `BudgetGuard` | `reserve` / `commit` / `release` / `release_all` / `spend` | `spent + reserved <= cap` always; refusals leave state unchanged; reservation ids never reused |
-| `RingBuffer<T>` | `push` / `get` / `oldest` / `newest` / `iter` | `len <= capacity`; oldest-first access; eviction reported, never silent |
-| `SortedList<T>` | `insert` / `contains` / `rank` / `median` | non-decreasing order at all times; insertion index separates `<= value` from `>= value` |
+| `BudgetGuard` | `reserve` / `reserve_all` / `commit` / `release` / `release_all` / `spend` | `spent + reserved <= cap` always; refusals leave state unchanged; reservation ids never reused |
+| `RingBuffer<T>` | `push` / `get` / `oldest` / `newest` / `iter` / `pop_oldest` | `len <= capacity`; oldest-first access; eviction reported, never silent |
+| `SortedList<T>` | `insert` / `contains` / `rank` / `median` / `count_of` / `remove_one` | non-decreasing order at all times; insertion index separates `<= value` from `>= value` |
 
 ## Run it
 
@@ -35,7 +35,7 @@ done: steps_completed=17 spent=1962 remaining=38 cap=2000 median_step_cost=108
 invariants: OK (spent + reserved <= cap at every step)
 ```
 
-Verified locally: 19 integration tests + 1 doc-test passing, including the 10,000-operation stress test. Micro-benchmarks on the development machine: reserve+commit ~22 ns/op, ring push ~2 ns/op over 1,000,000 operations each.
+Verified locally: 22 integration tests + 1 doc-test passing, including the 10,000-operation stress test. Micro-benchmarks on the development machine: reserve+commit ~22 ns/op, ring push ~2 ns/op over 1,000,000 operations each.
 
 ## Use it as a library
 

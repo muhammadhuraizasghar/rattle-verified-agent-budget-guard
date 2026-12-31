@@ -1,6 +1,18 @@
 # Changelog
 
 ## Unreleased
+- Added `BudgetGuard::reserve_all`: atomic batch reservation for
+  pipelined steps that must run together; either every reservation
+  is admitted or none is, including overflowing totals, with state
+  unchanged on refusal. `reserved_for` inspects an open reservation
+- Added `RingBuffer::pop_oldest` for consumers that drain recent
+  events in order instead of only peeking; covered after wraparound
+  and after a full drain
+- Added `SortedList::count_of` and `remove_one` (duplicate-aware),
+  for correcting a recorded step cost without rebuilding the list
+- CLI demo flags accept `--cap=500` as well as `--cap 500`, and a
+  repeated flag is an error instead of last-one-wins; README
+  interface table and test count updated (22 integration + 1 doc)
 
 - `RingBuffer::new` now refuses absurd capacities with the new
   `GuardError::CapacityTooLarge` variant instead of panicking with
