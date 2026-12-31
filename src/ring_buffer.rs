@@ -84,9 +84,16 @@ impl<T> RingBuffer<T> {
         if self.is_empty() { None } else { self.get(self.len - 1).ok() }
     }
 
+    /// Iterate oldest-first without allocating. Prefer this over
+    /// `to_vec` when scanning recent events (for example summing the
+    /// last N step costs) on every agent step.
+    pub fn iter(&self) -> impl Iterator<Item = &T> {
+        (0..self.len).map(move |i| self.get(i).expect("i < len"))
+    }
+
     /// Snapshot oldest-first. O(len); the buffer itself is unchanged.
     pub fn to_vec(&self) -> Vec<&T> {
-        (0..self.len).map(|i| self.get(i).expect("i < len")).collect()
+        self.iter().collect()
     }
 
     pub fn clear(&mut self) {

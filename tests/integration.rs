@@ -242,3 +242,28 @@ fn ring_absurd_capacity_is_refused_not_a_panic() {
     // A sane capacity still constructs normally.
     assert_eq!(RingBuffer::<u64>::new(4).unwrap().capacity(), 4);
 }
+
+#[test]
+fn ring_iter_is_oldest_first_after_wraparound() {
+    let mut r: RingBuffer<i32> = RingBuffer::new(3).unwrap();
+    assert_eq!(r.iter().count(), 0);
+    for v in [1, 2, 3, 4, 5] {
+        r.push(v);
+    }
+    // After two evictions the logical order is 3, 4, 5 even though the
+    // physical slots wrapped around.
+    assert_eq!(r.iter().copied().collect::<Vec<_>>(), vec![3, 4, 5]);
+    assert_eq!(r.iter().sum::<i32>(), 12);
+    assert_eq!(r.iter().collect::<Vec<_>>(), r.to_vec());
+    // Capacity 1: every push evicts, iter yields just the newest.
+    let mut one: RingBuffer<i32> = RingBuffer::new(1).unwrap();
+    assert_eq!(one.push(7), None);
+    assert_eq!(one.push(8), Some(7));
+    assert_eq!(one.iter().copied().collect::<Vec<_>>(), vec![8]);
+    // Clear then reuse: head resets and iteration stays correct.
+    r.clear();
+    assert!(r.is_empty());
+    r.push(9);
+    assert_eq!(r.iter().copied().collect::<Vec<_>>(), vec![9]);
+    assert!(r.check_invariants());
+}
