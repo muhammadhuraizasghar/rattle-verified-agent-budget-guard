@@ -91,15 +91,37 @@ fn check() {
 /// looks like the flag was honoured when it was not.
 fn parse_demo_args(args: &[String]) -> Result<(u64, usize, u64), String> {
     let (mut cap, mut steps, mut seed) = (2_000u64, 50usize, 42u64);
+    let mut seen: Vec<&str> = Vec::new();
     let mut i = 0;
     while i < args.len() {
-        let flag = args[i].as_str();
+        // Both `--cap 500` and `--cap=500` are accepted; a repeated
+        // flag is an error rather than last-one-wins, since which
+        // value the caller meant is genuinely ambiguous.
+        let (flag, inline_value) = match args[i].split_once('=') {
+            Some((f, v)) => (f, Some(v.to_string())),
+            None => (args[i].as_str(), None),
+        };
         if !matches!(flag, "--cap" | "--steps" | "--seed") {
-            return Err(format!("unknown argument: {flag}"));
+            return Err(format!("unknown argument: {}", args[i]));
         }
-        let value = args
-            .get(i + 1)
-            .ok_or_else(|| format!("{flag} needs a value"))?;
+        if seen.contains(&flag) {
+            return Err(format!("{flag} given more than once"));
+        }
+        seen.push(flag);
+        let value = match inline_value {
+            Some(v) => {
+                i += 1;
+                v
+            }
+            None => {
+                let v = args
+                    .get(i + 1)
+                    .ok_or_else(|| format!("{flag} needs a value"))?
+                    .clone();
+                i += 2;
+                v
+            }
+        };
         let parsed: u64 = value
             .parse()
             .map_err(|_| format!("{flag} value {value:?} is not a non-negative integer"))?;
@@ -108,7 +130,6 @@ fn parse_demo_args(args: &[String]) -> Result<(u64, usize, u64), String> {
             "--steps" => steps = parsed as usize,
             _ => seed = parsed,
         }
-        i += 2;
     }
     Ok((cap, steps, seed))
 }
