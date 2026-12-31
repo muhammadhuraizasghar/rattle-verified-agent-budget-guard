@@ -85,26 +85,49 @@ fn check() {
     println!("check: all invariant spot-checks passed");
 }
 
-fn parse_u64(args: &[String], flag: &str, default: u64) -> u64 {
-    args.windows(2)
-        .find(|w| w[0] == flag)
-        .and_then(|w| w[1].parse().ok())
-        .unwrap_or(default)
+/// Strict flag parsing: an unknown flag, a missing value, or a
+/// non-numeric value is an error, never a silent fall-back to the
+/// default. `--cap abc` used to run the demo with cap 2000, which
+/// looks like the flag was honoured when it was not.
+fn parse_demo_args(args: &[String]) -> Result<(u64, usize, u64), String> {
+    let (mut cap, mut steps, mut seed) = (2_000u64, 50usize, 42u64);
+    let mut i = 0;
+    while i < args.len() {
+        let flag = args[i].as_str();
+        if !matches!(flag, "--cap" | "--steps" | "--seed") {
+            return Err(format!("unknown argument: {flag}"));
+        }
+        let value = args
+            .get(i + 1)
+            .ok_or_else(|| format!("{flag} needs a value"))?;
+        let parsed: u64 = value
+            .parse()
+            .map_err(|_| format!("{flag} value {value:?} is not a non-negative integer"))?;
+        match flag {
+            "--cap" => cap = parsed,
+            "--steps" => steps = parsed as usize,
+            _ => seed = parsed,
+        }
+        i += 2;
+    }
+    Ok((cap, steps, seed))
+}
+
+fn usage_error(message: &str) -> ! {
+    eprintln!("{message}\nusage: demo [--cap N] [--steps N] [--seed N] | check");
+    std::process::exit(2);
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("demo") | None => {
-            let cap = parse_u64(&args, "--cap", 2_000);
-            let steps = parse_u64(&args, "--steps", 50) as usize;
-            let seed = parse_u64(&args, "--seed", 42);
-            demo(cap, steps, seed);
-        }
-        Some("check") => check(),
-        Some(other) => {
-            eprintln!("unknown command: {other}\nusage: demo [--cap N] [--steps N] [--seed N] | check");
-            std::process::exit(2);
-        }
+        Some("demo") => match parse_demo_args(&args[1..]) {
+            Ok((cap, steps, seed)) => demo(cap, steps, seed),
+            Err(e) => usage_error(&e),
+        },
+        None => demo(2_000, 50, 42),
+        Some("check") if args.len() == 1 => check(),
+        Some("check") => usage_error("check takes no arguments"),
+        Some(other) => usage_error(&format!("unknown command: {other}")),
     }
 }
