@@ -228,3 +228,17 @@ fn budget_release_all_returns_held_budget() {
     assert_eq!(g.release_all(), 0);
     assert_eq!(g.remaining(), 900);
 }
+
+#[test]
+fn ring_absurd_capacity_is_refused_not_a_panic() {
+    // Regression: Vec::with_capacity(usize::MAX) panicked with
+    // "capacity overflow" instead of returning a GuardError.
+    assert!(matches!(
+        RingBuffer::<u64>::new(usize::MAX),
+        Err(GuardError::CapacityTooLarge { capacity: usize::MAX })
+    ));
+    let msg = GuardError::CapacityTooLarge { capacity: usize::MAX }.to_string();
+    assert!(msg.contains("too large"), "unexpected message: {msg}");
+    // A sane capacity still constructs normally.
+    assert_eq!(RingBuffer::<u64>::new(4).unwrap().capacity(), 4);
+}

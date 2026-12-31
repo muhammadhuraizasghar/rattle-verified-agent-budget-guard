@@ -19,6 +19,10 @@ pub enum GuardError {
     CommitExceedsReservation { id: u64, reserved: u64, actual: u64 },
     /// Zero-capacity structures are rejected at construction time.
     ZeroCapacity,
+    /// Capacity so large the backing storage cannot be allocated.
+    /// Returned as a value instead of panicking in the allocator,
+    /// keeping the "refusals are values, never panics" rule.
+    CapacityTooLarge { capacity: usize },
     /// Index access outside the stored range.
     OutOfBounds { index: usize, len: usize },
 }
@@ -38,6 +42,9 @@ impl fmt::Display for GuardError {
                 "commit of {actual} exceeds reservation {id} of {reserved}"
             ),
             GuardError::ZeroCapacity => write!(f, "capacity must be at least 1"),
+            GuardError::CapacityTooLarge { capacity } => {
+                write!(f, "capacity {capacity} is too large to allocate")
+            }
             GuardError::OutOfBounds { index, len } => {
                 write!(f, "index {index} out of bounds for length {len}")
             }

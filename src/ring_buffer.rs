@@ -23,7 +23,13 @@ impl<T> RingBuffer<T> {
         if capacity == 0 {
             return Err(GuardError::ZeroCapacity);
         }
-        let mut slots = Vec::with_capacity(capacity);
+        // Fallible allocation: Vec::with_capacity panics on absurd
+        // capacities (e.g. usize::MAX from a bad config value), which
+        // would break the crate-wide rule that refusals are values.
+        let mut slots: Vec<Option<T>> = Vec::new();
+        slots
+            .try_reserve_exact(capacity)
+            .map_err(|_| GuardError::CapacityTooLarge { capacity })?;
         slots.resize_with(capacity, || None);
         Ok(RingBuffer { slots, head: 0, len: 0 })
     }
