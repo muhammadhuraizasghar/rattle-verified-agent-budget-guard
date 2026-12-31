@@ -307,3 +307,17 @@ fn ring_pop_oldest_drains_in_order_after_wraparound() {
     assert_eq!(ring.oldest(), Some(&7));
     assert!(ring.check_invariants());
 }
+
+#[test]
+fn sorted_count_of_and_remove_one_handle_duplicates() {
+    let mut s = SortedList::from_unsorted(vec![5, 1, 4, 1, 3, 1]);
+    assert_eq!(s.count_of(&1), 3);
+    assert_eq!(s.count_of(&2), 0);
+    assert!(s.remove_one(&1));
+    assert_eq!(s.as_slice(), &[1, 1, 3, 4, 5]);
+    assert!(s.remove_one(&5));
+    assert!(!s.remove_one(&5));
+    assert!(!s.remove_one(&99));
+    assert_eq!(s.as_slice(), &[1, 1, 3, 4]);
+    assert!(s.check_invariants());
+}

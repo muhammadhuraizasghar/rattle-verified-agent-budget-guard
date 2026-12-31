@@ -56,6 +56,29 @@ impl<T: Ord> SortedList<T> {
         }
     }
 
+    /// How many elements equal `value`. O(log n) via the two
+    /// partition points, so duplicate-heavy cost lists stay cheap.
+    pub fn count_of(&self, value: &T) -> usize {
+        let lo = self.items.partition_point(|x| x < value);
+        let hi = self.items.partition_point(|x| x <= value);
+        hi - lo
+    }
+
+    /// Remove one occurrence of `value`, returning whether one was
+    /// present. Needed when a recorded step cost is corrected or a
+    /// reservation settles below its estimate and the estimate must
+    /// leave the ranking; order of the rest is preserved (I1).
+    pub fn remove_one(&mut self, value: &T) -> bool {
+        match self.items.binary_search(value) {
+            Ok(idx) => {
+                self.items.remove(idx);
+                debug_assert!(self.check_invariants());
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
     /// Remove and return the smallest element, if any.
     pub fn pop_min(&mut self) -> Option<T> {
         if self.items.is_empty() {
