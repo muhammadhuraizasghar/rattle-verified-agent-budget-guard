@@ -321,3 +321,19 @@ fn sorted_count_of_and_remove_one_handle_duplicates() {
     assert_eq!(s.as_slice(), &[1, 1, 3, 4]);
     assert!(s.check_invariants());
 }
+
+#[test]
+fn can_afford_agrees_with_reserve_admission() {
+    let mut g = BudgetGuard::new(100);
+    let held = g.reserve(70).unwrap();
+    assert!(g.can_afford(0));
+    assert!(g.can_afford(30));
+    assert!(!g.can_afford(31));
+    // The pre-check holds nothing: state is exactly as before.
+    assert_eq!(g.remaining(), 30);
+    assert_eq!(g.open_reservations(), 1);
+    assert!(g.reserve(31).is_err());
+    g.release(held).unwrap();
+    assert!(g.can_afford(100));
+    assert!(!g.can_afford(101));
+}

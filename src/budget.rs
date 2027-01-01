@@ -193,6 +193,16 @@ impl BudgetGuard {
         self.commit(id, amount)
     }
 
+    /// True when `reserve(amount)` would be admitted on budget
+    /// grounds, without reserving anything. Agent loops use this to
+    /// choose between a cheaper model and stopping, instead of
+    /// speculatively reserving and releasing. It is a snapshot, not
+    /// a hold: another reservation admitted in between can still
+    /// make the later `reserve` refuse.
+    pub fn can_afford(&self, amount: u64) -> bool {
+        amount <= self.remaining()
+    }
+
     /// True when no further positive spend can be admitted.
     pub fn is_exhausted(&self) -> bool { self.remaining() == 0 }
 
