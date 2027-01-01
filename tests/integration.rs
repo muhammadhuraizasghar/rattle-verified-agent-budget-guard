@@ -337,3 +337,19 @@ fn can_afford_agrees_with_reserve_admission() {
     assert!(g.can_afford(100));
     assert!(!g.can_afford(101));
 }
+
+#[test]
+fn ring_pop_newest_undoes_last_push_after_wraparound() {
+    let mut r: RingBuffer<i32> = RingBuffer::new(3).unwrap();
+    assert_eq!(r.pop_newest(), None);
+    for v in [1, 2, 3, 4] { r.push(v); } // holds [2, 3, 4]
+    assert_eq!(r.pop_newest(), Some(4));
+    assert_eq!(r.to_vec(), vec![&2, &3]);
+    r.push(5); // reuses the freed slot, no eviction
+    assert_eq!(r.to_vec(), vec![&2, &3, &5]);
+    assert_eq!(r.pop_newest(), Some(5));
+    assert_eq!(r.pop_newest(), Some(3));
+    assert_eq!(r.pop_newest(), Some(2));
+    assert_eq!(r.pop_newest(), None);
+    assert!(r.is_empty() && r.check_invariants());
+}

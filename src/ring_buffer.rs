@@ -118,6 +118,27 @@ impl<T> RingBuffer<T> {
         value
     }
 
+    /// Remove and return the newest element, if any. The undo path
+    /// for a step that was recorded and then rolled back: the
+    /// remaining elements keep oldest-first order, and the freed
+    /// slot is where the next push lands.
+    ///
+    /// Rattle contract:
+    ///   ensures { result == old newest && new len == old len - 1 }
+    pub fn pop_newest(&mut self) -> Option<T> {
+        if self.is_empty() {
+            return None;
+        }
+        let idx = self.slot(self.len - 1);
+        let value = self.slots[idx].take();
+        self.len -= 1;
+        if self.len == 0 {
+            self.head = 0;
+        }
+        debug_assert!(self.check_invariants());
+        value
+    }
+
     pub fn clear(&mut self) {
         for slot in self.slots.iter_mut() {
             *slot = None;
