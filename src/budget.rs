@@ -64,6 +64,12 @@ impl BudgetGuard {
                 cap: self.cap,
             });
         }
+        // Ids are never reused: at the end of the u64 space, refuse
+        // (state unchanged, I4) instead of overflowing the counter
+        // and wrapping back to ids a caller may still hold.
+        if self.next_id == u64::MAX {
+            return Err(GuardError::ReservationIdsExhausted);
+        }
         let id = self.next_id;
         self.next_id += 1;
         self.open.insert(id, amount);
@@ -197,5 +203,20 @@ impl BudgetGuard {
             && self.reserved_total == open_sum
             && self.spent + self.reserved_total <= self.cap
             && self.remaining() == self.cap - self.spent - self.reserved_total
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reservation_id_exhaustion_refuses_instead_of_wrapping() {
+        let mut guard = BudgetGuard::new(100);
+        guard.next_id = u64::MAX;
+        assert_eq!(guard.reserve(1), Err(GuardError::ReservationIdsExhausted));
+        assert_eq!(guard.remaining(), 100);
+        assert_eq!(guard.open_reservations(), 0);
+        assert!(guard.check_invariants());
     }
 }

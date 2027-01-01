@@ -23,6 +23,10 @@ pub enum GuardError {
     /// Returned as a value instead of panicking in the allocator,
     /// keeping the "refusals are values, never panics" rule.
     CapacityTooLarge { capacity: usize },
+    /// The monotonic reservation id space is exhausted. Ids are
+    /// never reused, so the guard refuses rather than wrapping
+    /// around and aliasing a retired id.
+    ReservationIdsExhausted,
     /// Index access outside the stored range.
     OutOfBounds { index: usize, len: usize },
 }
@@ -44,6 +48,9 @@ impl fmt::Display for GuardError {
             GuardError::ZeroCapacity => write!(f, "capacity must be at least 1"),
             GuardError::CapacityTooLarge { capacity } => {
                 write!(f, "capacity {capacity} is too large to allocate")
+            }
+            GuardError::ReservationIdsExhausted => {
+                write!(f, "reservation id space exhausted; ids are never reused")
             }
             GuardError::OutOfBounds { index, len } => {
                 write!(f, "index {index} out of bounds for length {len}")
