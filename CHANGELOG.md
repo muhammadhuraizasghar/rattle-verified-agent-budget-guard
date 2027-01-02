@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- Reservation id exhaustion is a refusal, not a wrap: at the end of
+  the `u64` id space `reserve` returns the new
+  `GuardError::ReservationIdsExhausted` with state unchanged,
+  instead of overflowing the counter and aliasing a retired id
+- Added `BudgetGuard::can_afford` (admission pre-check that holds
+  nothing), `RingBuffer::pop_newest` (roll back the last recorded
+  event) and `SortedList::percentile` (nearest-rank, for p95 step
+  costs; `None` on empty or `pct > 100`)
+- Added runnable `examples/cost_percentiles.rs`; README interface
+  table and test count updated (25 integration + 1 unit + 1 doc)
 - Added `BudgetGuard::reserve_all`: atomic batch reservation for
   pipelined steps that must run together; either every reservation
   is admitted or none is, including overflowing totals, with state
