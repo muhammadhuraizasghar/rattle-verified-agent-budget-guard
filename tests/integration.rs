@@ -353,3 +353,20 @@ fn ring_pop_newest_undoes_last_push_after_wraparound() {
     assert_eq!(r.pop_newest(), None);
     assert!(r.is_empty() && r.check_invariants());
 }
+
+#[test]
+fn sorted_percentile_nearest_rank() {
+    let empty: SortedList<u64> = SortedList::new();
+    assert_eq!(empty.percentile(95), None);
+    let costs = SortedList::from_unsorted((1..=100u64).collect());
+    assert_eq!(costs.percentile(0), Some(&1));
+    assert_eq!(costs.percentile(50), Some(&50));
+    assert_eq!(costs.percentile(95), Some(&95));
+    assert_eq!(costs.percentile(100), Some(&100));
+    assert_eq!(costs.percentile(101), None);
+    // Small lists round the rank up, never past the maximum.
+    let small = SortedList::from_unsorted(vec![30, 10, 20]);
+    assert_eq!(small.percentile(1), Some(&10));
+    assert_eq!(small.percentile(34), Some(&20));
+    assert_eq!(small.percentile(99), Some(&30));
+}

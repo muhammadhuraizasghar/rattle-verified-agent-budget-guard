@@ -56,6 +56,21 @@ impl<T: Ord> SortedList<T> {
         }
     }
 
+    /// Nearest-rank percentile: the smallest element such that at
+    /// least `pct` percent of elements are `<=` it. `percentile(0)`
+    /// is the minimum, `percentile(100)` the maximum, and
+    /// `percentile(50)` the lower median. Returns `None` for an
+    /// empty list or `pct > 100` instead of guessing. O(1) by I1;
+    /// this is the p95 step-cost query an agent loop budgets from.
+    pub fn percentile(&self, pct: u8) -> Option<&T> {
+        if self.items.is_empty() || pct > 100 {
+            return None;
+        }
+        // ceil(pct/100 * len), at least 1, as a 1-based rank.
+        let rank = ((pct as usize * self.items.len()).div_ceil(100)).max(1);
+        Some(&self.items[rank - 1])
+    }
+
     /// How many elements equal `value`. O(log n) via the two
     /// partition points, so duplicate-heavy cost lists stay cheap.
     pub fn count_of(&self, value: &T) -> usize {
